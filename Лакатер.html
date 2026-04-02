@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Локатор - Поиск местоположения</title>
+    <!-- Leaflet CSS (библиотека карт) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Стили приложения -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: #f0f2f5;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #root {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Верхняя панель */
+        .navbar {
+            background: #1a73e8;
+            color: white;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+            font-size: 1.3rem;
+        }
+
+        .logo span {
+            font-size: 1.5rem;
+        }
+
+        .status-badge {
+            background: rgba(255,255,255,0.2);
+            padding: 6px 12px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        /* Панель поиска */
+        .search-panel {
+            background: white;
+            margin: 12px 16px;
+            padding: 12px 16px;
+            border-radius: 32px;
+            display: flex;
+            gap: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            z-index: 20;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .search-input {
+            flex: 1;
+            border: none;
+            padding: 12px 8px;
+            font-size: 1rem;
+            outline: none;
+            background: transparent;
+            font-size: 0.95rem;
+        }
+
+        .search-input::placeholder {
+            color: #8e9aaf;
+        }
+
+        .search-btn, .locate-btn {
+            background: #1a73e8;
+            border: none;
+            color: white;
+            padding: 0 18px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 0.9rem;
+        }
+
+        .locate-btn {
+            background: #34a853;
+            padding: 0 16px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .search-btn:hover {
+            background: #0d5ec7;
+        }
+
+        .locate-btn:hover {
+            background: #2c8e46;
+        }
+
+        /* Контейнер карты */
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #e9ecef;
+        }
+
+        /* Инфо-панель внизу */
+        .info-card {
+            position: absolute;
+            bottom: 20px;
+            left: 16px;
+            right: 16px;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(12px);
+            color: white;
+            padding: 12px 18px;
+            border-radius: 28px;
+            font-size: 0.85rem;
+            z-index: 20;
+            pointer-events: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: monospace;
+            letter-spacing: 0.3px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .coords {
+            font-weight: 500;
+        }
+
+        .accuracy {
+            font-size: 0.7rem;
+            opacity: 0.8;
+        }
+
+        @media (max-width: 600px) {
+            .navbar { padding: 10px 16px; }
+            .search-panel { margin: 10px 12px; }
+            .search-btn, .locate-btn { padding: 0 14px; }
+            .info-card { font-size: 0.7rem; bottom: 12px; left: 12px; right: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- Подключаем зависимости -->
+    <script src="https://unpkg.com/react@18.2.0/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Библиотека для геокодинга (поиск по адресу) -->
+    <script src="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.css" />
+    
+    <script>
+        // Компонент приложения на React
+        const { useState, useEffect, useRef } = React;
+
+        function App() {
+            const mapRef = useRef(null);
+            const markerRef = useRef(null);
+            const [position, setPosition] = useState(null);
+            const [address, setAddress] = useState('');
+            const [loading, setLoading] = useState(false);
+            const [status, setStatus] = useState('Ожидание...');
+            const [accuracy, setAccuracy] = useState(null);
+
+            // Инициализация карты
+            useEffect(() => {
+                // Карта с центром по умолчанию (Москва, но обновится если есть геолокация)
+                const map = L.map('map').setView([55.7558, 37.6173], 13);
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> & CartoDB',
+                    subdomains: 'abcd',
+                    maxZoom: 19
+                }).addTo(map);
+                
+                mapRef.current = map;
+
+                // Попытка получить геолокацию сразу
+                getUserLocation(map);
+
+                return () => {
+                    if (mapRef.current) mapRef.current.remove();
+                };
+            }, []);
+
+            // Функция получения геолокации
+            const getUserLocation = (mapInstance = null) => {
+                const targetMap = mapInstance || mapRef.current;
+                if (!targetMap) return;
+
+                setLoading(true);
+                setStatus('Запрос местоположения...');
+
+                if (!navigator.geolocation) {
+                    setStatus('Браузер не поддерживает геолокацию');
+                    setLoading(false);
+                    return;
+                }
+
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        const { latitude, longitude } = pos.coords;
+                        const acc = pos.coords.accuracy;
+                        const newPos = [latitude, longitude];
+                        
+                        setPosition(newPos);
+                        setAccuracy(Math.round(acc));
+                        setStatus('Локация получена');
+                        setLoading(false);
+                        
+                        // Обновляем карту
+                        targetMap.setView(newPos, 15);
+                        
+                        // Удаляем старый маркер если есть
+                        if (markerRef.current) {
+                            markerRef.current.remove();
+                        }
+                        
+                        // Добавляем кастомный маркер "Я"
+                        const icon = L.divIcon({
+                            html: '<div style="background-color: #1a73e8; width: 18px; height: 18px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 0 2px #1a73e8;"></div>',
+                            iconSize: [24, 24],
+                            className: 'custom-marker'
+                        });
+                        
+                        const marker = L.marker(newPos, { icon }).addTo(targetMap);
+                        marker.bindPopup(`<b>Вы здесь</b><br/>Точность: ${Math.round(acc)} м`).openPopup();
+                        markerRef.current = marker;
+                        
+                        // Добавляем кружок точности
+                        const circle = L.circle(newPos, { radius: acc, color: '#1a73e8', weight: 1, fillOpacity: 0.1 }).addTo(targetMap);
+                        // сохраним чтобы удалить при следующем обновлении? но для простоты оставим, очистим позже
+                        if (window.accuracyCircle) window.accuracyCircle.remove();
+                        window.accuracyCircle = circle;
+                    },
+                    (error) => {
+                        console.error(error);
+                        let errMsg = 'Ошибка геолокации';
+                        switch(error.code) {
+                            case error.PERMISSION_DENIED: errMsg = 'Доступ к геолокации запрещён'; break;
+                            case error.POSITION_UNAVAILABLE: errMsg = 'Координаты недоступны'; break;
+                            case error.TIMEOUT: errMsg = 'Таймаут запроса'; break;
+                        }
+                        setStatus(errMsg);
+                        setLoading(false);
+                        // показываем сообщение на карте
+                        if (targetMap) {
+                            L.popup()
+                                .setLatLng(targetMap.getCenter())
+                                .setContent(`⚠️ ${errMsg}. Включите геолокацию.`)
+                                .openOn(targetMap);
+                        }
+                    },
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                );
+            };
+
+            // Поиск по адресу (геокодинг)
+            const searchAddress = async () => {
+                if (!address.trim() || !mapRef.current) return;
+                
+                setLoading(true);
+                setStatus('Поиск адреса...');
+                
+                // используем Nominatim (OpenStreetMap)
+                const query = encodeURIComponent(address);
+                const url = `https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1&addressdetails=1`;
+                
+                try {
+                    const response = await fetch(url);
+                    const data = await response.json();
+                    
+                    if (data && data.length > 0) {
+                        const { lat, lon, display_name } = data[0];
+                        const foundPos = [parseFloat(lat), parseFloat(lon)];
+                        
+                        // обновляем карту
+                        mapRef.current.setView(foundPos, 16);
+                        
+                        // добавляем временный маркер поиска (оранжевый)
+                        const searchIcon = L.divIcon({
+                            html: '<div style="background-color: #f9a825; width: 18px; height: 18px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 2px #f9a825;"></div>',
+                            iconSize: [22, 22]
+                        });
+                        
+                        const searchMarker = L.marker(foundPos, { icon: searchIcon }).addTo(mapRef.current);
+                        searchMarker.bindPopup(`🔍 Найдено:<br/>${display_name.substring(0, 80)}`).openPopup();
+                        
+                        // удалить маркер через 5 секунд или при новом поиске
+                        setTimeout(() => {
+                            if (searchMarker) searchMarker.remove();
+                        }, 6000);
+                        
+                        setStatus(`Найден: ${display_name.substring(0, 50)}`);
+                    } else {
+                        setStatus('Адрес не найден');
+                        L.popup()
+                            .setLatLng(mapRef.current.getCenter())
+                            .setContent('❌ Ничего не найдено. Уточните запрос.')
+                            .openOn(mapRef.current);
+                    }
+                } catch (err) {
+                    console.error(err);
+                    setStatus('Ошибка геокодера');
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            // Обработка Enter в поле поиска
+            const handleKeyPress = (e) => {
+                if (e.key === 'Enter') searchAddress();
+            };
+
+            return (
+                React.createElement('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
+                    React.createElement('div', { className: 'navbar' },
+                        React.createElement('div', { className: 'logo' },
+                            React.createElement('span', null, '📍'),
+                            React.createElement('span', null, 'Локатор')
+                        ),
+                        React.createElement('div', { className: 'status-badge' }, 
+                            loading ? '⏳ ...' : (status || 'Готов')
+                        )
+                    ),
+                    React.createElement('div', { className: 'search-panel' },
+                        React.createElement('input', {
+                            type: 'text',
+                            className: 'search-input',
+                            placeholder: 'Поиск: улица, город, достопримечательность...',
+                            value: address,
+                            onChange: (e) => setAddress(e.target.value),
+                            onKeyPress: handleKeyPress,
+                            disabled: loading
+                        }),
+                        React.createElement('button', {
+                            className: 'search-btn',
+                            onClick: searchAddress,
+                            disabled: loading
+                        }, 'Найти'),
+                        React.createElement('button', {
+                            className: 'locate-btn',
+                            onClick: () => getUserLocation(),
+                            disabled: loading
+                        }, '📍', ' Я здесь')
+                    ),
+                    React.createElement('div', { id: 'map', className: 'map-container' }),
+                    position && React.createElement('div', { className: 'info-card' },
+                        React.createElement('div', null,
+                            React.createElement('span', { className: 'coords' }, 
+                                `${position[0].toFixed(6)}, ${position[1].toFixed(6)}`
+                            ),
+                            accuracy && React.createElement('div', { className: 'accuracy' }, `± ${accuracy} м`)
+                        ),
+                        React.createElement('div', null, '📍 Активный трек')
+                    )
+                )
+            );
+        }
+
+        // Рендерим React приложение
+        ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+    </script>
+</body>
+</html>

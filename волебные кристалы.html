@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Хранитель лунных кристаллов | Эпический платформер</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0a0c1a 0%, #05070f 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Courier New', 'Segoe UI', monospace;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .game-container {
+            position: relative;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.6), 0 0 0 5px #b89a6b, 0 0 0 12px #2c2418;
+            border-radius: 28px;
+            background: #000;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            cursor: pointer;
+            border-radius: 24px;
+        }
+
+        .ui-panel {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+            text-shadow: 3px 3px 0 #0a0a2a;
+            font-weight: bold;
+        }
+
+        .stats {
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            padding: 8px 18px;
+            border-radius: 50px;
+            color: #f9e7b3;
+            font-size: 1.3rem;
+            border-left: 4px solid #ffd966;
+            font-family: monospace;
+            letter-spacing: 1px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        .time-critical {
+            background: rgba(30,20,40,0.85);
+            color: #ffbb88;
+            border-left-color: #ff8844;
+        }
+
+        .health-bar {
+            width: 140px;
+            height: 16px;
+            background: #3a1a2a;
+            border-radius: 20px;
+            overflow: hidden;
+            margin-left: 10px;
+            display: inline-block;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
+        }
+
+        .health-fill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #f06a6a, #ff8a8a);
+            transition: width 0.2s;
+            box-shadow: 0 0 5px #ff6666;
+        }
+
+        .controls-hint {
+            position: absolute;
+            bottom: 15px;
+            left: 15px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            color: #ffdd99;
+            font-family: monospace;
+            pointer-events: none;
+            z-index: 10;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+
+        .ability-badge {
+            position: absolute;
+            top: 85px;
+            right: 15px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-family: monospace;
+            color: #ffdd99;
+            pointer-events: none;
+            z-index: 10;
+            text-align: right;
+            border-right: 3px solid #ffaa66;
+            min-width: 140px;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.92);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 30;
+            border-radius: 24px;
+            backdrop-filter: blur(8px);
+            color: #f3e5c0;
+        }
+
+        .menu-card {
+            background: linear-gradient(145deg, #2a2438, #1a1528);
+            padding: 30px 45px;
+            border-radius: 60px;
+            text-align: center;
+            border: 2px solid #dbb46a;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,200,0.2);
+            max-width: 380px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #c99e5b, #b87a3a);
+            border: none;
+            font-size: 1.3rem;
+            font-weight: bold;
+            padding: 12px 32px;
+            margin: 12px;
+            border-radius: 60px;
+            cursor: pointer;
+            color: #1a1220;
+            font-family: monospace;
+            transition: all 0.1s;
+            box-shadow: 0 4px 0 #5a3a1a;
+        }
+        button:hover { 
+            background: linear-gradient(135deg, #e7b874, #d8924a);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #5a3a1a;
+        }
+        button:active { 
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #5a3a1a;
+        }
+        h2 { margin: 0 0 12px 0; color: #ffdd99; font-size: 1.8rem; text-shadow: 2px 2px 0 #5a3a1a; }
+        .small-text { font-size: 0.75rem; margin: 10px; opacity: 0.9; }
+    </style>
+</head>
+<body>
+<div class="game-container" id="gameContainer">
+    <canvas id="gameCanvas" width="1100" height="620"></canvas>
+    <div class="ui-panel">
+        <div class="stats">🌙 ОСКОЛКИ: <span id="crystalCount">0</span>/5</div>
+        <div class="stats">❤️ <span id="healthValue">3</span>
+            <div class="health-bar"><div class="health-fill" id="healthFill" style="width:100%"></div></div>
+        </div>
+        <div class="stats time-critical">⏳ <span id="timerDisplay">60:00</span></div>
+    </div>
+    <div class="ability-badge">
+        ✨ СПОСОБНОСТИ<br>
+        <span id="abilityList">—</span>
+    </div>
+    <div class="controls-hint">
+        🎮 A/D — движение | W / ↑ — прыжок | ПРОБЕЛ — магия | Shift — замедление
+    </div>
+    <div id="menuOverlay" class="overlay" style="display: flex;">
+        <div class="menu-card">
+            <h2>🌙 Хранитель лунных кристаллов</h2>
+            <p style="font-size:1rem">Собери 5 осколков Лунного Сердца<br>Победи тьму за 60 минут!</p>
+            <p style="font-size:0.85rem; margin:10px 0">🎵 Волшебная флейта зовёт в путь</p>
+            <button id="startGameBtn">✨ НАЧАТЬ ✨</button>
+            <div class="small-text">🔮 Золотые сферы даруют силы | ⚔️ Атакуй теней магией</div>
+        </div>
+    </div>
+    <div id="gameOverOverlay" class="overlay" style="display: none;">
+        <div class="menu-card">
+            <h2 id="endTitle">💀 ВЕЧНАЯ НОЧЬ</h2>
+            <p id="endMsg">Тьма поглотила Элурию</p>
+            <button id="restartGameBtn">🔄 ВОЗРОДИТЬ СВЕТ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // === НАСТРОЙКИ ===
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Музыка
+        let audioContext = null;
+        let musicPlaying = false;
+        let musicTimeout = null;
+        
+        function initAudio() {
+            if (audioContext) return;
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        
+        function playFluteNote(freq, duration, volume = 0.1, startTime = null) {
+            if (!audioContext) return;
+            const now = startTime || audioContext.currentTime;
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.value = volume;
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+        }
+        
+        function startMusic() {
+            if (!audioContext || musicPlaying) return;
+            musicPlaying = true;
+            const melody = [
+                { f: 523.25, d: 0.6, w: 0.7 }, { f: 587.33, d: 0.5, w: 0.6 },
+                { f: 659.25, d: 0.7, w: 0.8 }, { f: 523.25, d: 0.5, w: 0.6 },
+                { f: 493.88, d: 0.6, w: 0.7 }, { f: 440.00, d: 0.8, w: 0.9 },
+                { f: 493.88, d: 0.5, w: 0.6 }, { f: 523.25, d: 1.2, w: 1.3 },
+                { f: 392.00, d: 0.6, w: 0.7 }, { f: 440.00, d: 0.5, w: 0.6 },
+                { f: 493.88, d: 0.7, w: 0.8 }, { f: 523.25, d: 1.0, w: 1.1 }
+            ];
+            function loop() {
+                if (!musicPlaying) return;
+                let time = audioContext.currentTime + 0.1;
+                for (let n of melody) {
+                    playFluteNote(n.f, n.d, 0.09, time);
+                    time += n.w;
+                }
+                musicTimeout = setTimeout(loop, (melody.reduce((a,b)=>a+b.w,0)+0.8)*1000);
+            }
+            loop();
+        }
+        
+        function stopMusic() {
+            musicPlaying = false;
+            if (musicTimeout) clearTimeout(musicTimeout);
+        }
+        
+        // === ИГРОВОЙ МИР ===
+        const WORLD_W = 5600;
+        const WORLD_H = 620;
+        const GRAVITY = 0.78;
+        const JUMP_POWER = -12.2;
+        const PLAYER_W = 30;
+        const PLAYER_H = 34;
+        
+        let gameRunning = true;
+        let crystals = 0;
+        let health = 3;
+        let timeLeft = 3600;
+        let lastSec = 0;
+        
+        let doubleJump = false;
+        let slowAbility = false;
+        let invisibleAbility = false;
+        
+        let player = {
+            x: 100, y: 560, vx: 0, vy: 0,
+            w: PLAYER_W, h: PLAYER_H,
+            faceRight: true, onGround: false, doubleUsed: false,
+            attackCd: 0, invincible: 0, slowTimer: 0, invisibleTimer: 0,
+            lastJumpFrame: false
+        };
+        
+        let platforms = [];
+        let crystalsList = [];
+        let enemies = [];
+        let projectiles = [];
+        let powerups = [];
+        let particles = [];
+        
+        let cameraX = 0;
+        
+        // === ГЕНЕРАЦИЯ МИРА ===
+        function buildWorld() {
+            platforms = [];
+            crystalsList = [];
+            enemies = [];
+            projectiles = [];
+            powerups = [];
+            
+            // Земля
+            platforms.push({ x: 0, y: 600, w: WORLD_W, h: 20 });
+            
+            // Храмовые платформы
+            const platSpots = [
+                [200, 570, 80], [380, 530, 70], [550, 570, 80], [750, 520, 70],
+                [950, 570, 80], [1150, 540, 75], [1350, 490, 80], [1550, 530, 70],
+                [1750, 580, 80], [1950, 540, 70], [2150, 490, 80], [2350, 540, 70],
+                [2550, 580, 80], [2750, 530, 75], [2950, 480, 80], [3150, 520, 70],
+                [3350, 570, 80], [3550, 530, 70], [3750, 470, 85], [3950, 520, 70],
+                [4150, 570, 80], [4350, 540, 70], [4550, 490, 80], [4750, 530, 70],
+                [4950, 570, 80], [5150, 540, 70], [5350, 500, 80]
+            ];
+            for (let p of platSpots) {
+                platforms.push({ x: p[0], y: p[1], w: p[2], h: 18 });
+            }
+            
+            // Высокие платформы для двойного прыжка
+            platforms.push({ x: 1850, y: 470, w: 60, h: 18 });
+            platforms.push({ x: 2250, y: 420, w: 70, h: 18 });
+            platforms.push({ x: 3250, y: 430, w: 70, h: 18 });
+            platforms.push({ x: 4450, y: 440, w: 70, h: 18 });
+            
+            // 5 кристаллов
+            const crystalPos = [320, 880, 1680, 2880, 4480];
+            for (let i = 0; i < crystalPos.length; i++) {
+                if (i >= crystals) {
+                    crystalsList.push({ x: crystalPos[i], y: 540, w: 18, h: 18, collected: false });
+                }
+            }
+            
+            // Враги
+            const enemyPos = [480, 980, 1480, 2080, 2680, 3480, 4080, 4880];
+            for (let ep of enemyPos) {
+                enemies.push({ x: ep, y: 545, w: 32, h: 32, hp: 1, dir: 1, moveTimer: 0 });
+            }
+            
+            // Сферы способностей
+            powerups.push({ x: 1280, y: 520, w: 16, h: 16, type: 'doubleJump', taken: false });
+            powerups.push({ x: 2280, y: 450, w: 16, h: 16, type: 'slow', taken: false });
+            powerups.push({ x: 4280, y: 510, w: 16, h: 16, type: 'invisible', taken: false });
+            
+            // Начальная позиция
+            player.x = 70;
+            player.y = 560;
+            player.vx = 0;
+            player.vy = 0;
+            player.onGround = true;
+            player.doubleUsed = false;
+        }
+        
+        // === ФИЗИКА ===
+        function updatePhysics() {
+            // Горизонт
+            player.x += player.vx;
+            for (let p of platforms) {
+                if (player.x < p.x + p.w && player.x + player.w > p.x &&
+                    player.y + player.h > p.y && player.y < p.y + p.h) {
+                    if (player.vx > 0) player.x = p.x - player.w;
+                    else if (player.vx < 0) player.x = p.x + p.w;
+                }
+            }
+            
+            // Вертикаль
+            player.vy += GRAVITY;
+            player.y += player.vy;
+            player.onGround = false;
+            
+            for (let p of platforms) {
+                if (player.x < p.x + p.w && player.x + player.w > p.x &&
+                    player.y + player.h > p.y && player.y + player.h - player.vy <= p.y + p.h && player.vy >= 0) {
+                    player.y = p.y - player.h;
+                    player.vy = 0;
+                    player.onGround = true;
+                    player.doubleUsed = false;
+                }
+            }
+            
+            // Границы
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.w > WORLD_W) player.x = WORLD_W - player.w;
+            if (player.y > WORLD_H) {
+                player.y = 300;
+                player.vy = 0;
+                if (player.invincible <= 0) {
+                    health--;
+                    player.invincible = 40;
+                    updateUI();
+                    if (health <= 0) gameOver(false);
+                }
+            }
+            if (player.y < 0) player.y = 0;
+        }
+        
+        // === ПРЫЖОК (ФИКСИРОВАННЫЙ) ===
+        let jumpRequest = false;
+        
+        function performJump() {
+            if (player.onGround) {
+                player.vy = JUMP_POWER;
+                player.onGround = false;
+                player.doubleUsed = false;
+                // Эффект частиц
+                for(let i=0;i<5;i++) particles.push({ x: player.x+player.w/2, y: player.y+player.h, vx: (Math.random()-0.5)*2, vy: -2, life: 10 });
+                return true;
+            } 
+            else if (doubleJump && !player.doubleUsed && !player.onGround) {
+                player.vy = JUMP_POWER * 0.9;
+                player.doubleUsed = true;
+                for(let i=0;i<8;i++) particles.push({ x: player.x+player.w/2, y: player.y+player.h/2, vx: (Math.random()-0.5)*3, vy: -3, life: 12 });
+                return true;
+            }
+            return false;
+        }
+        
+        // === ВЗАИМОДЕЙСТВИЕ ===
+        function collectItems() {
+            for (let i=0; i<crystalsList.length; i++) {
+                let c = crystalsList[i];
+                if (!c.collected && player.x < c.x+c.w && player.x+player.w > c.x && player.y+player.h > c.y && player.y < c.y+c.h) {
+                    c.collected = true;
+                    crystals++;
+                    updateUI();
+                    saveGame();
+                    if (crystals >= 5) winGame();
+                    for(let p=0;p<12;p++) particles.push({ x: c.x+9, y: c.y+9, vx: (Math.random()-0.5)*4, vy: (Math.random()-0.5)*4-2, life: 15 });
+                }
+            }
+            
+            for (let p of powerups) {
+                if (!p.taken && player.x < p.x+p.w && player.x+player.w > p.x && player.y+player.h > p.y && player.y < p.y+p.h) {
+                    p.taken = true;
+                    if (p.type === 'doubleJump') doubleJump = true;
+                    if (p.type === 'slow') slowAbility = true;
+                    if (p.type === 'invisible') invisibleAbility = true;
+                    updateAbilities();
+                    saveGame();
+                }
+            }
+        }
+        
+        function attack() {
+            if (player.attackCd > 0) return;
+            player.attackCd = 14;
+            projectiles.push({
+                x: player.x + (player.faceRight ? player.w : -22),
+                y: player.y + 14,
+                w: 24, h: 10,
+                dir: player.faceRight ? 1 : -1,
+                life: 45
+            });
+        }
+        
+        function updateAttack() {
+            for (let i=0; i<projectiles.length; i++) {
+                let p = projectiles[i];
+                p.x += p.dir * 12;
+                p.life--;
+                if (p.life <= 0 || p.x < -200 || p.x > WORLD_W+200) {
+                    projectiles.splice(i,1);
+                    i--; continue;
+                }
+                for (let e=0; e<enemies.length; e++) {
+                    let en = enemies[e];
+                    if (p.x < en.x+en.w && p.x+p.w > en.x && p.y+p.h > en.y && p.y < en.y+en.h) {
+                        enemies.splice(e,1);
+                        projectiles.splice(i,1);
+                        i--; break;
+                    }
+                }
+            }
+        }
+        
+        function updateEnemies() {
+            for (let e of enemies) {
+                let dx = player.x - e.x;
+                if (dx > 0) e.x += 1.1;
+                else e.x -= 1.1;
+                if (Math.abs(e.x - player.x) < 38 && player.invincible <= 0 && !(invisibleAbility && player.invisibleTimer>0)) {
+                    health--;
+                    player.invincible = 35;
+                    updateUI();
+                    if (health <= 0) gameOver(false);
+                }
+            }
+        }
+        
+        function updateTimers() {
+            if (player.attackCd > 0) player.attackCd--;
+            if (player.invincible > 0) player.invincible--;
+            if (player.slowTimer > 0) player.slowTimer--;
+            if (player.invisibleTimer > 0) player.invisibleTimer--;
+            if (slowAbility && player.slowTimer === 0 && keys.ShiftLeft) {
+                player.slowTimer = 180;
+            }
+        }
+        
+        function updateParticles() {
+            for (let i=0; i<particles.length; i++) {
+                particles[i].x += particles[i].vx;
+                particles[i].y += particles[i].vy;
+                particles[i].life--;
+                if (particles[i].life <= 0) particles.splice(i,1), i--;
+            }
+        }
+        
+        function updateTimer(now) {
+            if (lastSec === 0) lastSec = now;
+            if (now - lastSec >= 1000 && gameRunning) {
+                if (timeLeft > 0) timeLeft--;
+                lastSec = now;
+                updateUI();
+                if (timeLeft <= 0) gameOver(false);
+            }
+        }
+        
+        function updateUI() {
+            document.getElementById('crystalCount').innerText = crystals;
+            document.getElementById('healthValue').innerText = health;
+            let percent = (health/3)*100;
+            document.getElementById('healthFill').style.width = percent + '%';
+            let m = Math.floor(timeLeft/60);
+            let s = timeLeft%60;
+            document.getElementById('timerDisplay').innerText = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+        }
+        
+        function updateAbilities() {
+            let list = [];
+            if (doubleJump) list.push("🏆 Двойной прыжок");
+            if (slowAbility) list.push("⏳ Замедление");
+            if (invisibleAbility) list.push("👻 Невидимость");
+            document.getElementById('abilityList').innerHTML = list.length ? list.join("<br>") : "—";
+        }
+        
+        function saveGame() {
+            localStorage.setItem('lunar_keeper', JSON.stringify({
+                crystals, health, timeLeft, doubleJump, slowAbility, invisibleAbility
+            }));
+        }
+        
+        function loadGame() {
+            let d = localStorage.getItem('lunar_keeper');
+            if (d) {
+                let s = JSON.parse(d);
+                crystals = Math.min(s.crystals||0,5);
+                health = Math.min(s.health||3,3);
+                timeLeft = s.timeLeft || 3600;
+                doubleJump = s.doubleJump || false;
+                slowAbility = s.slowAbility || false;
+                invisibleAbility = s.invisibleAbility || false;
+                updateUI();
+                updateAbilities();
+            }
+        }
+        
+        function winGame() {
+            gameRunning = false;
+            stopMusic();
+            document.getElementById('endTitle').innerHTML = "🌕 ПОБЕДА! СВЕТ ВОССТАНОВЛЕН 🌕";
+            document.getElementById('endMsg').innerHTML = `Вы спасли Элурию! Осколки: ${crystals}/5`;
+            document.getElementById('gameOverOverlay').style.display = 'flex';
+        }
+        
+        function gameOver(win) {
+            if (!win && gameRunning) {
+                gameRunning = false;
+                stopMusic();
+                document.getElementById('endTitle').innerHTML = "🌑 ВЕЧНАЯ НОЧЬ";
+                document.getElementById('endMsg').innerHTML = "Тьма поглотила храмы...";
+                document.getElementById('gameOverOverlay').style.display = 'flex';
+            }
+        }
+        
+        function restart() {
+            crystals = 0;
+            health = 3;
+            timeLeft = 3600;
+            doubleJump = false;
+            slowAbility = false;
+            invisibleAbility = false;
+            gameRunning = true;
+            buildWorld();
+            updateUI();
+            updateAbilities();
+            document.getElementById('gameOverOverlay').style.display = 'none';
+            saveGame();
+            if (audioContext) startMusic();
+        }
+        
+        // === УПРАВЛЕНИЕ ===
+        const keys = { KeyA: false, KeyD: false, KeyW: false, Space: false, ShiftLeft: false, ArrowUp: false };
+        
+        function handleInput() {
+            let move = 0;
+            if (keys.KeyA) move = -1;
+            if (keys.KeyD) move = 1;
+            player.vx = move * 4.8;
+            if (move !== 0) player.faceRight = move > 0;
+            
+            // ПРЫЖОК - РАБОТАЕТ!
+            if ((keys.KeyW || keys.ArrowUp) && !player.lastJumpFrame) {
+                performJump();
+                player.lastJumpFrame = true;
+            }
+            if (!keys.KeyW && !keys.ArrowUp) player.lastJumpFrame = false;
+            
+            if (keys.Space && player.attackCd === 0) attack();
+            
+            updateTimers();
+        }
+        
+        // === КАМЕРА ===
+        function updateCamera() {
+            let target = player.x + player.w/2 - canvas.width/2;
+            target = Math.min(Math.max(target, 0), WORLD_W - canvas.width);
+            cameraX = target;
+        }
+        
+        // === ОТРИСОВКА (РЕАЛИСТИЧНАЯ) ===
+        function draw() {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            ctx.save();
+            ctx.translate(-cameraX, 0);
+            
+            // Небо и луна
+            let grad = ctx.createLinearGradient(0,0,0,WORLD_H);
+            grad.addColorStop(0,"#090c1f");
+            grad.addColorStop(1,"#12193f");
+            ctx.fillStyle = grad;
+            ctx.fillRect(0,0,WORLD_W,WORLD_H);
+            
+            // Луна
+            ctx.shadowBlur = 35;
+            ctx.shadowColor = "#ffdd99";
+            ctx.fillStyle = "#fff3cf";
+            ctx.beginPath();
+            ctx.arc(500, 90, 48, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = "#efd892";
+            ctx.beginPath();
+            ctx.arc(485, 78, 9, 0, Math.PI*2);
+            ctx.fill();
+            
+            // Звезды мерцающие
+            for(let i=0;i<300;i++) {
+                ctx.fillStyle = `rgba(255,245,200,${0.3+Math.sin(Date.now()*0.0008+i)*0.2})`;
+                ctx.beginPath();
+                ctx.arc((i*173)%WORLD_W, (i*97)%WORLD_H, 1.3, 0, Math.PI*2);
+                ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+            
+            // Платформы (каменные)
+            for (let p of platforms) {
+                ctx.fillStyle = "#7b6248";
+                ctx.fillRect(p.x, p.y, p.w, p.h);
+                ctx.fillStyle = "#9e7d5a";
+                ctx.fillRect(p.x, p.y-4, p.w, 5);
+                ctx.fillStyle = "#5c4430";
+                for(let i=0;i<4;i++) ctx.fillRect(p.x+5+i*12, p.y+3, 5, 3);
+            }
+            
+            // Кристаллы
+            for (let c of crystalsList) {
+                if (!c.collected) {
+                    ctx.shadowBlur = 12;
+                    ctx.shadowColor = "#88ffff";
+                    ctx.fillStyle = "#aaffee";
+                    ctx.fillRect(c.x, c.y, c.w, c.h);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(c.x+4, c.y+4, 10, 10);
+                    ctx.fillStyle = "#88ddff";
+                    for(let i=0;i<3;i++) ctx.fillRect(c.x+2+i*5, c.y+12, 3, 3);
+                }
+            }
+            
+            // Сферы силы
+            for (let p of powerups) {
+                if (!p.taken) {
+                    ctx.shadowBlur = 12;
+                    ctx.fillStyle = "#ffaa66";
+                    ctx.beginPath();
+                    ctx.arc(p.x+8, p.y+8, 10, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = "#ffffaa";
+                    ctx.beginPath();
+                    ctx.arc(p.x+8, p.y+8, 5, 0, Math.PI*2);
+                    ctx.fill();
+                }
+            }
+            
+            // Враги (тени)
+            for (let e of enemies) {
+                ctx.fillStyle = "#4a2f5e";
+                ctx.fillRect(e.x, e.y, e.w, e.h);
+                ctx.fillStyle = "#7d5a8a";
+                ctx.fillRect(e.x+4, e.y+6, 24, 20);
+                ctx.fillStyle = "#ff8866";
+                ctx.fillRect(e.x+8, e.y+12, 5, 5);
+                ctx.fillRect(e.x+19, e.y+12, 5, 5);
+                ctx.fillStyle = "#3a1f4a";
+                ctx.fillRect(e.x+12, e.y+22, 8, 6);
+            }
+            
+            // Снаряды
+            for (let p of projectiles) {
+                ctx.fillStyle = "#ffcc88";
+                ctx.shadowBlur = 8;
+                ctx.fillRect(p.x, p.y, p.w, p.h);
+            }
+            
+            // Частицы
+            for (let part of particles) {
+                ctx.fillStyle = `rgba(255,220,150,${part.life/15})`;
+                ctx.fillRect(part.x, part.y, 3, 3);
+            }
+            
+            // ИГРОК (детализированный)
+            if (player.invisibleTimer > 0 && (Math.floor(Date.now()/100)%2===0)) ctx.globalAlpha = 0.45;
+            
+            // Тело
+            ctx.fillStyle = "#ecc87a";
+            ctx.fillRect(player.x, player.y, player.w, player.h);
+            ctx.fillStyle = "#c9a05e";
+            ctx.fillRect(player.x+5, player.y-8, 20, 12);
+            // Глаза
+            ctx.fillStyle = "#2c1a0a";
+            ctx.fillRect(player.x+7, player.y+10, 5, 5);
+            ctx.fillRect(player.x+18, player.y+10, 5, 5);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(player.x+8, player.y+11, 2, 2);
+            ctx.fillRect(player.x+19, player.y+11, 2, 2);
+            // Плащ/накидка
+            ctx.fillStyle = "#b87c4a";
+            ctx.fillRect(player.x+4, player.y+18, 22, 12);
+            // Меч/посох
+            ctx.fillStyle = "#cdad7a";
+            ctx.fillRect(player.x+23, player.y+5, 5, 20);
+            ctx.fillStyle = "#ffdd99";
+            ctx.fillRect(player.x+25, player.y+2, 3, 6);
+            
+            if (player.slowTimer > 0) {
+                ctx.globalAlpha = 0.3;
+                ctx.fillStyle = "#aaffdd";
+                ctx.fillRect(player.x-5, player.y-5, player.w+10, player.h+10);
+            }
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+            ctx.restore();
+            
+            // Интерфейс поверх камеры
+            ctx.font = "bold 18px 'Courier New'";
+            ctx.fillStyle = "#ffecb3";
+            ctx.shadowBlur = 2;
+            ctx.fillText("⚔️", canvas.width-70, 50);
+        }
+        
+        let frame;
+        function gameLoop(now) {
+            if (gameRunning) {
+                updateTimer(now);
+                handleInput();
+                updatePhysics();
+                collectItems();
+                updateAttack();
+                updateEnemies();
+                updateParticles();
+                updateCamera();
+            }
+            draw();
+            frame = requestAnimationFrame(gameLoop);
+        }
+        
+        function start() {
+            initAudio();
+            loadGame();
+            buildWorld();
+            gameRunning = true;
+            document.getElementById('menuOverlay').style.display = 'none';
+            document.getElementById('gameOverOverlay').style.display = 'none';
+            updateUI();
+            updateAbilities();
+            startMusic();
+            if (frame) cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(gameLoop);
+        }
+        
+        // === СОБЫТИЯ ===
+        window.addEventListener('keydown', (e) => {
+            const c = e.code;
+            if (c === 'KeyA' || c === 'KeyD' || c === 'KeyW' || c === 'Space' || c === 'ShiftLeft' || c === 'ArrowUp') e.preventDefault();
+            if (c === 'KeyA') keys.KeyA = true;
+            if (c === 'KeyD') keys.KeyD = true;
+            if (c === 'KeyW') keys.KeyW = true;
+            if (c === 'ArrowUp') keys.ArrowUp = true;
+            if (c === 'Space') keys.Space = true;
+            if (c === 'ShiftLeft') keys.ShiftLeft = true;
+            if (c === 'KeyR') restart();
+        });
+        window.addEventListener('keyup', (e) => {
+            const c = e.code;
+            if (c === 'KeyA') keys.KeyA = false;
+            if (c === 'KeyD') keys.KeyD = false;
+            if (c === 'KeyW') keys.KeyW = false;
+            if (c === 'ArrowUp') keys.ArrowUp = false;
+            if (c === 'Space') keys.Space = false;
+            if (c === 'ShiftLeft') keys.ShiftLeft = false;
+        });
+        
+        document.getElementById('startGameBtn').onclick = () => start();
+        document.getElementById('restartGameBtn').onclick = () => { restart(); start(); };
+        
+        buildWorld();
+        updateUI();
+    })();
+</script>
+</body>
+</html>

@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Неоновый калькулятор | Синий максимум</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 30%, #0a0f1e, #03050b);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Orbitron', 'Courier New', monospace;
+            padding: 20px;
+        }
+
+        /* ГЛАВНЫЙ КОНТЕЙНЕР С НЕОНОВЫМ СВЕЧЕНИЕМ */
+        .calculator {
+            background: rgba(10, 20, 35, 0.65);
+            backdrop-filter: blur(12px);
+            border-radius: 60px;
+            padding: 25px 20px 30px 20px;
+            box-shadow: 
+                0 0 20px rgba(0, 255, 255, 0.3),
+                0 0 40px rgba(0, 150, 255, 0.2),
+                inset 0 1px 1px rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(0, 255, 255, 0.4);
+            width: 100%;
+            max-width: 520px;
+            transition: all 0.2s ease;
+        }
+
+        /* ЭКРАН И ИСТОРИЯ */
+        .display-section {
+            background: #01050ecc;
+            border-radius: 40px;
+            padding: 20px 25px;
+            margin-bottom: 25px;
+            box-shadow: inset 0 0 10px #00aaff30, 0 5px 15px rgba(0,0,0,0.5);
+            border: 1px solid #0af3;
+        }
+
+        .history {
+            min-height: 48px;
+            font-size: 1.1rem;
+            color: #7bc5ff;
+            text-align: right;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 1px;
+            word-break: break-word;
+            text-shadow: 0 0 5px #00ccff;
+            border-bottom: 1px dashed #2f6f9f;
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+
+        .current-input {
+            font-size: 3.2rem;
+            font-weight: bold;
+            text-align: right;
+            color: #b5ffff;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 2px;
+            word-break: break-word;
+            text-shadow: 0 0 8px #0af, 0 0 12px #0af;
+            background: none;
+            border: none;
+            width: 100%;
+            outline: none;
+            transition: 0.1s;
+        }
+
+        /* СЕТКА КНОПОК */
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px 10px;
+        }
+
+        button {
+            background: rgba(8, 20, 40, 0.8);
+            border: 1px solid #0cf4;
+            border-radius: 50px;
+            padding: 18px 0;
+            font-size: 1.4rem;
+            font-weight: bold;
+            font-family: 'Segoe UI', 'Orbitron', monospace;
+            color: #d4f1ff;
+            text-shadow: 0 0 3px #0af;
+            cursor: pointer;
+            transition: 0.1s linear;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,255,0.1);
+        }
+
+        button:active {
+            transform: scale(0.96);
+            background: #1e88e5dd;
+            box-shadow: 0 0 12px #0af;
+            border-color: #0ff;
+        }
+
+        /* специальные группы цветов */
+        .btn-func {
+            background: #0a2a44cc;
+            color: #9df9ff;
+            border-color: #2af;
+            text-shadow: 0 0 5px #0af;
+        }
+
+        .btn-equals {
+            background: #0066ddcc;
+            color: white;
+            text-shadow: 0 0 8px white;
+            box-shadow: 0 0 12px #0af;
+            border-color: #0ff;
+        }
+
+        .btn-clear {
+            background: #2a1045cc;
+            color: #ffb3ff;
+            border-color: #f0f;
+        }
+
+        .btn-op {
+            background: #0c3f5ecc;
+            font-size: 1.7rem;
+            font-weight: 900;
+        }
+
+        /* адаптивность */
+        @media (max-width: 480px) {
+            .calculator {
+                padding: 18px 15px 22px;
+            }
+            button {
+                padding: 14px 0;
+                font-size: 1.2rem;
+            }
+            .current-input {
+                font-size: 2.4rem;
+            }
+            .buttons {
+                gap: 8px;
+            }
+        }
+
+        /* небольшая панель дополнительных фич */
+        .extra-bar {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            gap: 12px;
+        }
+        .extra-btn {
+            flex: 1;
+            padding: 12px 0;
+            font-size: 0.9rem;
+            background: #0a1f30aa;
+            border-radius: 40px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+        .glow-text {
+            text-align: center;
+            margin-top: 12px;
+            font-size: 0.7rem;
+            color: #6cf;
+            text-shadow: 0 0 2px cyan;
+        }
+    </style>
+</head>
+<body>
+<div class="calculator">
+    <div class="display-section">
+        <div class="history" id="historyDisplay">—</div>
+        <input type="text" class="current-input" id="currentInput" value="0" readonly>
+    </div>
+
+    <div class="buttons">
+        <!-- 1й ряд -->
+        <button class="btn-clear" data-action="clearAll">AC</button>
+        <button class="btn-clear" data-action="del">⌫</button>
+        <button class="btn-func" data-action="percent">%</button>
+        <button class="btn-op" data-op="/">÷</button>
+        <button class="btn-func" data-action="sqrt">√</button>
+
+        <!-- 2й ряд -->
+        <button data-num="7">7</button>
+        <button data-num="8">8</button>
+        <button data-num="9">9</button>
+        <button class="btn-op" data-op="*">×</button>
+        <button class="btn-func" data-action="pow">x²</button>
+
+        <!-- 3й ряд -->
+        <button data-num="4">4</button>
+        <button data-num="5">5</button>
+        <button data-num="6">6</button>
+        <button class="btn-op" data-op="-">−</button>
+        <button class="btn-func" data-action="reciprocal">1/x</button>
+
+        <!-- 4й ряд -->
+        <button data-num="1">1</button>
+        <button data-num="2">2</button>
+        <button data-num="3">3</button>
+        <button class="btn-op" data-op="+">+</button>
+        <button class="btn-func" data-action="sign">±</button>
+
+        <!-- 5й ряд -->
+        <button data-num="0">0</button>
+        <button data-num="00">00</button>
+        <button data-num=".">.</button>
+        <button class="btn-equals" data-action="equals">=</button>
+        <button class="btn-func" data-action="mod">mod</button>
+    </div>
+
+    <div class="extra-bar">
+        <button class="extra-btn" data-action="openBracket">(</button>
+        <button class="extra-btn" data-action="closeBracket">)</button>
+        <button class="extra-btn" data-action="clearHistory">🧾 Очистить историю</button>
+        <button class="extra-btn" data-action="copyResult">📋 Копировать</button>
+    </div>
+    <div class="glow-text">
+        ⚡ НЕОНОВЫЙ РЕЖИМ | Полная поддержка скобок и выражений
+    </div>
+</div>
+
+<script>
+    // --- СОСТОЯНИЕ ---
+    let currentExpression = "";    // то, что отображается и вычисляется (матем. выражение)
+    let lastResult = null;         // последний вычисленный результат (для продолжений)
+    let historyStack = [];         // массив строк истории (до 10 записей)
+    let lastActionWasEquals = false;   // флаг, чтобы после = корректно обрабатывать ввод
+
+    // DOM элементы
+    const currentInputEl = document.getElementById("currentInput");
+    const historyDisplayEl = document.getElementById("historyDisplay");
+
+    // Обновление интерфейса (дисплей, история)
+    function updateDisplay() {
+        // если выражение пустое, показываем 0
+        if (currentExpression === "") {
+            currentInputEl.value = "0";
+        } else {
+            currentInputEl.value = currentExpression;
+        }
+        // Обновить историю
+        if (historyStack.length === 0) {
+            historyDisplayEl.textContent = "—";
+        } else {
+            // покажем последние 3-4 записи, разделитель
+            let showHistory = historyStack.slice(-4).join("  |  ");
+            historyDisplayEl.textContent = showHistory;
+        }
+    }
+
+    // добавить запись в историю (выражение + результат)
+    function addToHistory(expr, result) {
+        let entry = `${expr} = ${result}`;
+        historyStack.push(entry);
+        if (historyStack.length > 10) historyStack.shift();
+        updateDisplay();
+    }
+
+    // безопасное вычисление выражения с поддержкой скобок, процентов и всех операторов
+    function evaluateExpression(expr) {
+        // подготовка: заменяем символы для математического eval, но только безопасно
+        let processed = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/\s/g, '');
+        if (processed === "") return null;
+
+        // Обработка процентов: умная логика — заменяем шаблон "число%" на "(число/100)"
+        // но нужно учесть случаи 50%+20 => 0.5+20, также 50% от 200? реализуем базово: заменяем все вхождения вида (\d+(?:\.\d+)?)% на (число/100)
+        // но чтобы не ломать скобки: глобальная замена
+        processed = processed.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
+        // дополнительно: если есть % после выражения )% обработаем
+        processed = processed.replace(/\)%/g, ')/100');
+
+        // функция eval безопасна, так как мы контролируем ввод, но используем Function для большей изоляции
+        let result;
+        try {
+            // Используем Function для вычисления математического выражения, чтобы не использовать глобальный eval
+            const calcFunc = new Function('return (' + processed + ')');
+            result = calcFunc();
+            if (isNaN(result) || !isFinite(result)) {
+                throw new Error("Математическая ошибка");
+            }
+            // округление до 10 знаков для красоты
+            result = Math.round(result * 10000000000) / 10000000000;
+            return result;
+        } catch (e) {
+            console.error("Ошибка вычисления:", e);
+            return null;
+        }
+    }
+
+    // обновить выражение и проверить на автовычисление? не обязательно, только по "="
+    // но для удобства, при нажатии операторов после "=" нужно подставлять результат
+    function handleNumber(value) {
+        if (lastActionWasEquals) {
+            // после равно начинаем новое выражение
+            currentExpression = "";
+            lastActionWasEquals = false;
+        }
+        // если текущее выражение "0" и ввод не точка, то замена
+        if (currentExpression === "0" && value !== ".") {
+            currentExpression = value;
+        } else {
+            currentExpression += value;
+        }
+        updateDisplay();
+    }
+
+    function handleOperator(op) {
+        // символы операторов: + - * / (внутренне храним × ÷ для отображения)
+        if (lastActionWasEquals && lastResult !== null) {
+            // после равно, начинаем новое выражение с результатом и оператором
+            currentExpression = String(lastResult);
+            lastActionWasEquals = false;
+        }
+        if (currentExpression === "") {
+            // если пусто, ничего не делаем
+            return;
+        }
+        // Проверим последний символ, чтобы не дублировать операторы
+        const lastChar = currentExpression.slice(-1);
+        if (['+', '-', '*', '/', '×', '÷'].includes(lastChar)) {
+            // заменяем последний оператор на новый
+            let opSym = (op === '*') ? '×' : (op === '/') ? '÷' : op;
+            currentExpression = currentExpression.slice(0, -1) + opSym;
+        } else {
+            let opSym = (op === '*') ? '×' : (op === '/') ? '÷' : op;
+            currentExpression += opSym;
+        }
+        lastActionWasEquals = false;
+        updateDisplay();
+    }
+
+    // добавление скобок
+    function addBracket(bracket) {
+        if (lastActionWasEquals) {
+            currentExpression = "";
+            lastActionWasEquals = false;
+        }
+        currentExpression += bracket;
+        updateDisplay();
+    }
+
+    // вычисление итога
+    function computeResult() {
+        if (currentExpression === "") return;
+        let exprToCompute = currentExpression;
+        let result = evaluateExpression(exprToCompute);
+        if (result !== null) {
+            // добавить в историю
+            addToHistory(exprToCompute, result);
+            // обновляем текущее выражение на результат
+            currentExpression = String(result);
+            lastResult = result;
+            lastActionWasEquals = true;
+        } else {
+            // ошибка
+            currentInputEl.style.textShadow = "0 0 8px red";
+            setTimeout(() => { currentInputEl.style.textShadow = ""; }, 300);
+            currentExpression = "Ошибка";
+            updateDisplay();
+            setTimeout(() => {
+                if (currentExpression === "Ошибка") {
+                    currentExpression = "";
+                    updateDisplay();
+                }
+            }, 1000);
+            lastActionWasEquals = false;
+        }
+        updateDisplay();
+    }
+
+    // Функции очистки
+    function clearAll() {
+        currentExpression = "";
+        lastActionWasEquals = false;
+        lastResult = null;
+        updateDisplay();
+    }
+
+    function deleteLast() {
+        if (lastActionWasEquals) {
+            clearAll();
+            return;
+        }
+        currentExpression = currentExpression.slice(0, -1);
+        updateDisplay();
+    }
+
+    // Процент: преобразуем текущее выражение в процент (если это число)
+    function applyPercent() {
+        if (currentExpression === "") return;
+        // пытаемся вычислить число из выражения
+        let val = evaluateExpression(currentExpression);
+        if (val !== null && !isNaN(val)) {
+            let percentVal = val / 100;
+            currentExpression = String(percentVal);
+            lastActionWasEquals = false;
+            updateDisplay();
+        } else {
+            // если выражение сложное, просто добавляем %
+            currentExpression += "%";
+            updateDisplay();
+        }
+    }
+
+    // Квадратный корень
+    function applySqrt() {
+        if (currentExpression === "") return;
+        let val = evaluateExpression(currentExpression);
+        if (val !== null && val >= 0) {
+            let sqrtVal = Math.sqrt(val);
+            currentExpression = String(sqrtVal);
+            lastActionWasEquals = false;
+            updateDisplay();
+        } else if (val !== null && val < 0) {
+            currentExpression = "Ошибка (√<0)";
+            updateDisplay();
+            setTimeout(() => { if (currentExpression === "Ошибка (√<0)") clearAll(); updateDisplay(); }, 800);
+        } else {
+            // если не вычисляется, добавляем функцию sqrt()
+            currentExpression = `sqrt(${currentExpression})`;
+            updateDisplay();
+        }
+    }
+
+    // квадрат
+    function applyPow2() {
+        if (currentExpression === "") return;
+        let val = evaluateExpression(currentExpression);
+        if (val !== null) {
+            let powVal = val * val;
+            currentExpression = String(powVal);
+            lastActionWasEquals = false;
+            updateDisplay();
+        } else {
+            currentExpression = `(${currentExpression})^2`;
+            updateDisplay();
+        }
+    }
+
+    // обратное число 1/x
+    function applyReciprocal() {
+        if (currentExpression === "") return;
+        let val = evaluateExpression(currentExpression);
+        if (val !== null && val !== 0) {
+            let recip = 1 / val;
+            currentExpression = String(recip);
+            lastActionWasEquals = false;
+            updateDisplay();
+        } else if (val === 0) {
+            currentExpression = "Ошибка (деление на 0)";
+            updateDisplay();
+            setTimeout(() => { if (currentExpression === "Ошибка (деление на 0)") clearAll(); updateDisplay(); }, 800);
+        } else {
+            currentExpression = `1/(${currentExpression})`;
+            updateDisplay();
+        }
+    }
+
+    // смена знака
+    function toggleSign() {
+        if (currentExpression === "") return;
+        let val = evaluateExpression(currentExpression);
+        if (val !== null) {
+            let newVal = -val;
+            currentExpression = String(newVal);
+            lastActionWasEquals = false;
+            updateDisplay();
+        } else {
+            if (currentExpression.startsWith('-')) {
+                currentExpression = currentExpression.slice(1);
+            } else {
+                currentExpression = '-' + currentExpression;
+            }
+            updateDisplay();
+        }
+    }
+
+    // модуль (mod - остаток)
+    function applyMod() {
+        if (lastActionWasEquals && lastResult !== null) {
+            currentExpression = String(lastResult);
+            lastActionWasEquals = false;
+        }
+        if (currentExpression === "") return;
+        const lastChar = currentExpression.slice(-1);
+        if (!['+', '-', '*', '/', '×', '÷'].includes(lastChar)) {
+            currentExpression += " mod ";
+        } else {
+            // заменяем оп
+            currentExpression = currentExpression.slice(0, -1) + " mod ";
+        }
+        updateDisplay();
+    }
+
+    // специальная обработка mod при вычислении: заменяем mod на %
+    function customEvalWithMod(expr) {
+        let replaced = expr.replace(/mod/g, '%');
+        // после замены на % повторно обработаем проценты
+        replaced = replaced.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
+        replaced = replaced.replace(/×/g, '*').replace(/÷/g, '/');
+        try {
+            const calcFunc = new Function('return (' + replaced + ')');
+            let res = calcFunc();
+            if (isNaN(res) || !isFinite(res)) throw new Error();
+            return Math.round(res * 10000000000) / 10000000000;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // переопределим evaluateExpression чтобы поддерживал mod
+    const originalEvaluate = evaluateExpression;
+    window.evaluateExpression = function(expr) {
+        let processed = expr.replace(/mod/g, '%');
+        processed = processed.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
+        processed = processed.replace(/×/g, '*').replace(/÷/g, '/');
+        try {
+            const calcFunc = new Function('return (' + processed + ')');
+            let result = calcFunc();
+            if (isNaN(result) || !isFinite(result)) return null;
+            return Math.round(result * 10000000000) / 10000000000;
+        } catch(e) { return null; }
+    };
+
+    // подмена для полной поддержки
+    function safeCompute() {
+        if (currentExpression === "") return;
+        let res = window.evaluateExpression(currentExpression);
+        if (res !== null) {
+            addToHistory(currentExpression, res);
+            currentExpression = String(res);
+            lastResult = res;
+            lastActionWasEquals = true;
+        } else {
+            currentInputEl.style.textShadow = "0 0 8px red";
+            setTimeout(() => { currentInputEl.style.textShadow = ""; }, 300);
+            currentExpression = "Ошибка";
+            updateDisplay();
+            setTimeout(() => {
+                if (currentExpression === "Ошибка") {
+                    currentExpression = "";
+                    updateDisplay();
+                }
+            }, 1000);
+        }
+        updateDisplay();
+    }
+
+    // очистка истории
+    function clearHistoryOnly() {
+        historyStack = [];
+        updateDisplay();
+    }
+
+    // копирование текущего результата
+    function copyCurrent() {
+        let copyText = currentExpression === "" ? "0" : currentExpression;
+        navigator.clipboard.writeText(copyText).then(() => {
+            let oldVal = currentInputEl.style.textShadow;
+            currentInputEl.style.textShadow = "0 0 15px #0f0";
+            setTimeout(() => { currentInputEl.style.textShadow = oldVal; }, 200);
+        }).catch(() => alert("Не удалось скопировать"));
+    }
+
+    // --- Обработка событий через делегирование ---
+    document.querySelector(".buttons").addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+
+        // Цифры и точка
+        if (btn.hasAttribute("data-num")) {
+            let num = btn.getAttribute("data-num");
+            handleNumber(num);
+        }
+        // Операторы
+        else if (btn.hasAttribute("data-op")) {
+            let op = btn.getAttribute("data-op");
+            handleOperator(op);
+        }
+        // Действия
+        else if (btn.hasAttribute("data-action")) {
+            let action = btn.getAttribute("data-action");
+            switch (action) {
+                case "clearAll": clearAll(); break;
+                case "del": deleteLast(); break;
+                case "percent": applyPercent(); break;
+                case "sqrt": applySqrt(); break;
+                case "pow": applyPow2(); break;
+                case "reciprocal": applyReciprocal(); break;
+                case "sign": toggleSign(); break;
+                case "equals": safeCompute(); break;
+                case "mod": applyMod(); break;
+                default: break;
+            }
+        }
+    });
+
+    // обработка дополнительной панели (скобки и пр)
+    document.querySelector(".extra-bar").addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        let act = btn.getAttribute("data-action");
+        if (act === "openBracket") {
+            addBracket("(");
+        } else if (act === "closeBracket") {
+            addBracket(")");
+        } else if (act === "clearHistory") {
+            clearHistoryOnly();
+        } else if (act === "copyResult") {
+            copyCurrent();
+        }
+    });
+
+    // поддержка клавиатуры
+    window.addEventListener("keydown", (e) => {
+        const key = e.key;
+        if (key >= "0" && key <= "9") handleNumber(key);
+        else if (key === ".") handleNumber(".");
+        else if (key === "+") handleOperator("+");
+        else if (key === "-") handleOperator("-");
+        else if (key === "*") handleOperator("*");
+        else if (key === "/") handleOperator("/");
+        else if (key === "Enter" || key === "=") { e.preventDefault(); safeCompute(); }
+        else if (key === "Escape") clearAll();
+        else if (key === "Backspace") deleteLast();
+        else if (key === "%") applyPercent();
+        else if (key === "(") addBracket("(");
+        else if (key === ")") addBracket(")");
+        else if (key === "s" || key === "S") applySqrt();
+    });
+
+    // инициализация
+    updateDisplay();
+</script>
+</body>
+</html>

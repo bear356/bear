@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Мультитаймер | Привет, Ярик</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0a0f1e 0%, #0c1222 100%);
+            font-family: 'Segoe UI', 'Poppins', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* главный контейнер */
+        .app-container {
+            max-width: 1300px;
+            width: 100%;
+            background: rgba(18, 25, 45, 0.55);
+            backdrop-filter: blur(2px);
+            border-radius: 64px;
+            padding: 20px 24px 32px;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        /* приветствие */
+        .hero-greeting {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .hero-greeting h1 {
+            font-size: 2.6rem;
+            background: linear-gradient(135deg, #FFD966, #FFB347, #FF8C42);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin: 0;
+            letter-spacing: -0.5px;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            font-weight: 700;
+        }
+
+        .hero-greeting p {
+            font-size: 1.2rem;
+            color: #b9c7d9;
+            margin: 8px 0 0;
+            font-weight: 400;
+            letter-spacing: 0.3px;
+        }
+
+        /* сетка карточек */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-top: 10px;
+        }
+
+        /* универсальная карточка */
+        .card {
+            background: rgba(12, 20, 30, 0.75);
+            backdrop-filter: blur(8px);
+            border-radius: 42px;
+            padding: 18px 18px 24px;
+            box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.4);
+            transition: transform 0.2s ease, box-shadow 0.2s;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 25px 40px -12px black;
+            border-color: rgba(255, 180, 70, 0.3);
+        }
+
+        .card-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px dashed rgba(255, 180, 80, 0.5);
+            display: inline-block;
+            color: #ffe6c7;
+            letter-spacing: -0.2px;
+        }
+
+        /* общий стиль цифровых экранов */
+        .time-display {
+            background: #03060c;
+            border-radius: 48px;
+            padding: 18px 12px;
+            text-align: center;
+            font-family: 'Courier New', 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 3.2rem;
+            letter-spacing: 4px;
+            color: #f5bc70;
+            text-shadow: 0 0 6px #ffb34740;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.6), 0 2px 3px rgba(255,255,255,0.05);
+            margin-bottom: 20px;
+            word-break: break-word;
+        }
+
+        /* кнопочная панель */
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            margin: 16px 0 10px;
+        }
+
+        button {
+            background: #1f2a3e;
+            border: none;
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 1rem;
+            padding: 8px 20px;
+            border-radius: 60px;
+            color: #eef4ff;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            backdrop-filter: blur(2px);
+            letter-spacing: 0.3px;
+        }
+
+        button:active {
+            transform: scale(0.96);
+        }
+
+        .btn-primary {
+            background: #e68a2e;
+            color: white;
+            box-shadow: 0 4px 12px rgba(230, 138, 46, 0.3);
+        }
+
+        .btn-primary:hover {
+            background: #f09b48;
+        }
+
+        .btn-reset {
+            background: #3a2c2a;
+            color: #ffb7a0;
+        }
+
+        .btn-reset:hover {
+            background: #543e3a;
+        }
+
+        /* таймер специфика */
+        .timer-input-area {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 10px 0 15px;
+            flex-wrap: wrap;
+        }
+
+        .timer-input-area input {
+            background: #0a1018;
+            border: 1px solid #ffb45860;
+            border-radius: 40px;
+            padding: 10px 15px;
+            width: 90px;
+            font-size: 1.2rem;
+            text-align: center;
+            color: #ffda99;
+            font-weight: bold;
+            font-family: monospace;
+            outline: none;
+        }
+
+        .world-clock-row {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 12px;
+        }
+
+        .city-item {
+            background: #07111e70;
+            border-radius: 40px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 8px;
+            backdrop-filter: blur(4px);
+            border: 1px solid #ffbe7640;
+        }
+
+        .city-name {
+            font-weight: 600;
+            font-size: 1.2rem;
+            color: #ffd8a5;
+        }
+
+        .city-time {
+            font-family: monospace;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #f5bc70;
+            letter-spacing: 1px;
+        }
+
+        .small-note {
+            font-size: 0.7rem;
+            text-align: center;
+            color: #8f9bb3;
+            margin-top: 12px;
+        }
+
+        @media (max-width: 700px) {
+            .time-display {
+                font-size: 2.2rem;
+                letter-spacing: 2px;
+            }
+            .hero-greeting h1 {
+                font-size: 2rem;
+            }
+            .city-time {
+                font-size: 1.2rem;
+            }
+            .card {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="hero-greeting">
+        <h1>⏱️ Привет, Ярик ✨</h1>
+        <p>секундомер · часы · таймер · мировое время</p>
+    </div>
+
+    <div class="dashboard">
+        <!-- СЕКУНДОМЕР -->
+        <div class="card">
+            <div class="card-title">⏱️ Секундомер</div>
+            <div class="time-display" id="stopwatchDisplay">00:00:00.00</div>
+            <div class="button-group">
+                <button id="swStartBtn" class="btn-primary">▶ Старт</button>
+                <button id="swPauseBtn">⏸ Пауза</button>
+                <button id="swResetBtn" class="btn-reset">🔄 Сброс</button>
+            </div>
+            <div class="small-note">макс. 99 часов</div>
+        </div>
+
+        <!-- АНАЛОГОВЫЕ ЧАСЫ + ЦИФРОВЫЕ (локальное время) -->
+        <div class="card">
+            <div class="card-title">🕒 Текущее время</div>
+            <div class="time-display" id="localClockDisplay">--:--:--</div>
+            <div class="button-group" style="justify-content: space-evenly;">
+                <button id="refreshTimezoneBtn" style="background:#2a3a50;">🌐 Синхронизировать</button>
+            </div>
+            <div class="small-note" id="dateInfo"></div>
+        </div>
+
+        <!-- ТАЙМЕР (обратный отсчёт) -->
+        <div class="card">
+            <div class="card-title">⏲ Таймер</div>
+            <div class="time-display" id="timerDisplay">00:00:00</div>
+            <div class="timer-input-area">
+                <input type="number" id="timerHours" placeholder="Часы" min="0" value="0" step="1">
+                <input type="number" id="timerMinutes" placeholder="Мин" min="0" max="59" value="0" step="1">
+                <input type="number" id="timerSeconds" placeholder="Сек" min="0" max="59" value="10" step="1">
+            </div>
+            <div class="button-group">
+                <button id="timerStartBtn" class="btn-primary">▶ Старт</button>
+                <button id="timerPauseBtn">⏸ Пауза</button>
+                <button id="timerResetBtn" class="btn-reset">🔄 Сброс</button>
+            </div>
+            <div class="small-note">установи время и нажми старт</div>
+        </div>
+
+        <!-- МИРОВОЕ ВРЕМЯ: 4 города -->
+        <div class="card">
+            <div class="card-title">🌍 Мировое время</div>
+            <div class="world-clock-row" id="worldClockContainer">
+                <!-- динамически через js -->
+            </div>
+            <div class="small-note">время в популярных городах</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // -------------------------- Секундомер --------------------------
+        let stopwatchInterval = null;
+        let stopwatchMilliseconds = 0;   // храним миллисекунды (для точности отображения)
+        const swDisplay = document.getElementById('stopwatchDisplay');
+
+        function formatStopwatch(msTotal) {
+            let totalSeconds = Math.floor(msTotal / 1000);
+            let hours = Math.floor(totalSeconds / 3600);
+            let minutes = Math.floor((totalSeconds % 3600) / 60);
+            let seconds = totalSeconds % 60;
+            let centiseconds = Math.floor((msTotal % 1000) / 10);
+            return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${centiseconds.toString().padStart(2, '0')}`;
+        }
+
+        function updateStopwatchDisplay() {
+            swDisplay.innerText = formatStopwatch(stopwatchMilliseconds);
+        }
+
+        function startStopwatch() {
+            if (stopwatchInterval) return;
+            const startTime = Date.now() - stopwatchMilliseconds;
+            stopwatchInterval = setInterval(() => {
+                stopwatchMilliseconds = Date.now() - startTime;
+                // ограничим 99 часами (356400000 мс) чтобы не переполнять визуал
+                if (stopwatchMilliseconds > 356400000) stopwatchMilliseconds = 356400000;
+                updateStopwatchDisplay();
+            }, 10);
+        }
+
+        function pauseStopwatch() {
+            if (stopwatchInterval) {
+                clearInterval(stopwatchInterval);
+                stopwatchInterval = null;
+            }
+        }
+
+        function resetStopwatch() {
+            pauseStopwatch();
+            stopwatchMilliseconds = 0;
+            updateStopwatchDisplay();
+        }
+
+        document.getElementById('swStartBtn').addEventListener('click', startStopwatch);
+        document.getElementById('swPauseBtn').addEventListener('click', pauseStopwatch);
+        document.getElementById('swResetBtn').addEventListener('click', resetStopwatch);
+
+        // -------------------------- Локальные Часы (обновление каждую секунду) --------------------------
+        const localClockDisplay = document.getElementById('localClockDisplay');
+        const dateInfoSpan = document.getElementById('dateInfo');
+
+        function updateLocalClock() {
+            const now = new Date();
+            const hours = now.getHours().toString().padStart(2, '0');
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            const seconds = now.getSeconds().toString().padStart(2, '0');
+            localClockDisplay.innerText = `${hours}:${minutes}:${seconds}`;
+            // дата + день недели
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            dateInfoSpan.innerText = now.toLocaleDateString('ru-RU', options);
+        }
+        updateLocalClock();
+        let localClockInterval = setInterval(updateLocalClock, 1000);
+
+        document.getElementById('refreshTimezoneBtn').addEventListener('click', () => {
+            updateLocalClock();
+            // дополнительно легкая анимация
+            localClockDisplay.style.transform = "scale(1.02)";
+            setTimeout(() => { localClockDisplay.style.transform = ""; }, 200);
+        });
+
+        // -------------------------- Таймер (обратный отсчёт) --------------------------
+        let timerInterval = null;
+        let timerRemainingSeconds = 0;     // оставшееся время в секундах
+        let timerActive = false;
+        const timerDisplayElem = document.getElementById('timerDisplay');
+        const hoursInput = document.getElementById('timerHours');
+        const minutesInput = document.getElementById('timerMinutes');
+        const secondsInput = document.getElementById('timerSeconds');
+
+        function updateTimerDisplayFromSeconds(totalSec) {
+            if (totalSec < 0) totalSec = 0;
+            const hrs = Math.floor(totalSec / 3600);
+            const mins = Math.floor((totalSec % 3600) / 60);
+            const secs = totalSec % 60;
+            timerDisplayElem.innerText = `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function getSecondsFromInputs() {
+            let hrs = parseInt(hoursInput.value) || 0;
+            let mins = parseInt(minutesInput.value) || 0;
+            let secs = parseInt(secondsInput.value) || 0;
+            if (mins > 59) mins = 59;
+            if (secs > 59) secs = 59;
+            if (hrs < 0) hrs = 0;
+            if (mins < 0) mins = 0;
+            if (secs < 0) secs = 0;
+            return (hrs * 3600) + (mins * 60) + secs;
+        }
+
+        function setInputsFromSeconds(totalSec) {
+            const hrs = Math.floor(totalSec / 3600);
+            const mins = Math.floor((totalSec % 3600) / 60);
+            const secs = totalSec % 60;
+            hoursInput.value = hrs;
+            minutesInput.value = mins;
+            secondsInput.value = secs;
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            timerActive = false;
+        }
+
+        function startTimer() {
+            // если таймер уже активен, не запускаем новый
+            if (timerActive) return;
+            // если остаток времени 0, то берем значение из полей
+            if (timerRemainingSeconds <= 0) {
+                let secsFromInput = getSecondsFromInputs();
+                if (secsFromInput <= 0) {
+                    // если ноль - можно установить сигнал, но лучше поставить 1 сек для демо
+                    if (secsFromInput === 0) {
+                        // можно легкое уведомление, но просто установим 1 сек
+                        timerRemainingSeconds = 1;
+                        setInputsFromSeconds(1);
+                    } else {
+                        timerRemainingSeconds = secsFromInput;
+                    }
+                } else {
+                    // синхронизируем поля, если остаток >0
+                    setInputsFromSeconds(timerRemainingSeconds);
+                }
+            } else {
+                // синхронизация полей с оставшимся временем
+                setInputsFromSeconds(timerRemainingSeconds);
+            }
+            // финальная проверка, если все еще 0
+            if (timerRemainingSeconds <= 0) {
+                timerRemainingSeconds = 0;
+                updateTimerDisplayFromSeconds(0);
+                return;
+            }
+
+            timerActive = true;
+            timerInterval = setInterval(() => {
+                if (timerRemainingSeconds <= 0) {
+                    // таймер закончился
+                    stopTimer();
+                    timerRemainingSeconds = 0;
+                    updateTimerDisplayFromSeconds(0);
+                    // звуковое сопровождение - легкий beep? можно добавить вибрацию но без разрешения просто играем сигнал
+                    try {
+                        // маленький звуковой сигнал (если разрешено)
+                        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                        const oscillator = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        oscillator.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        oscillator.frequency.value = 880;
+                        gain.gain.value = 0.3;
+                        oscillator.start();
+                        gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.8);
+                        oscillator.stop(audioCtx.currentTime + 0.6);
+                    } catch(e) { /* браузер может блокировать автозвук, но ничего страшного */ }
+                    // дополнительно визуальный фидбек
+                    timerDisplayElem.style.textShadow = "0 0 12px red";
+                    setTimeout(() => timerDisplayElem.style.textShadow = "", 700);
+                    return;
+                }
+                timerRemainingSeconds--;
+                updateTimerDisplayFromSeconds(timerRemainingSeconds);
+                // синхронизируем поля в реальном времени для удобства
+                setInputsFromSeconds(timerRemainingSeconds);
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            stopTimer();
+        }
+
+        function resetTimer() {
+            stopTimer();
+            // сброс к значениям из полей ввода (текущее отображение)
+            let secsVal = getSecondsFromInputs();
+            timerRemainingSeconds = secsVal;
+            updateTimerDisplayFromSeconds(timerRemainingSeconds);
+            timerActive = false;
+        }
+
+        // обработчики таймера
+        document.getElementById('timerStartBtn').addEventListener('click', startTimer);
+        document.getElementById('timerPauseBtn').addEventListener('click', pauseTimer);
+        document.getElementById('timerResetBtn').addEventListener('click', resetTimer);
+
+        // инициализация таймера при загрузке: показываем значения из полей
+        (function initTimer() {
+            let initSec = getSecondsFromInputs();
+            timerRemainingSeconds = initSec;
+            updateTimerDisplayFromSeconds(initSec);
+        })();
+
+        // дополнительно, если пользователь меняет поля вручную, когда таймер неактивен, обновляем внутреннее значение
+        function syncTimerRemainingFromInputs() {
+            if (!timerActive) {
+                timerRemainingSeconds = getSecondsFromInputs();
+                updateTimerDisplayFromSeconds(timerRemainingSeconds);
+            }
+        }
+        hoursInput.addEventListener('change', syncTimerRemainingFromInputs);
+        minutesInput.addEventListener('change', syncTimerRemainingFromInputs);
+        secondsInput.addEventListener('change', syncTimerRemainingFromInputs);
+
+        // -------------------------- МИРОВОЕ ВРЕМЯ --------------------------
+        // список городов с их смещениями UTC (в часах, включая летнее время не автоматическое, но используем базовые смещения)
+        // Для демонстрации используем статические смещения, при желании можно расширить
+        const cities = [
+            { name: "Лондон", offset: 0, zoneId: "Europe/London" },      // UTC+0 (зима) / +1 летом, но для простоты возьмем смещение через Intl
+            { name: "Нью-Йорк", offset: -4, zoneId: "America/New_York" },
+            { name: "Токио", offset: 9, zoneId: "Asia/Tokyo" },
+            { name: "Москва", offset: 3, zoneId: "Europe/Moscow" },
+            { name: "Сидней", offset: 10, zoneId: "Australia/Sydney" }
+        ];
+
+        const worldContainer = document.getElementById('worldClockContainer');
+
+        // функция получения точного времени в городе по IANA (с учетом летнего времени)
+        function getCityTimeByTimezone(timezone) {
+            try {
+                const now = new Date();
+                const formatter = new Intl.DateTimeFormat('ru-RU', {
+                    timeZone: timezone,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false
+                });
+                const parts = formatter.formatToParts(now);
+                let hour = '', minute = '', second = '';
+                for (let part of parts) {
+                    if (part.type === 'hour') hour = part.value;
+                    if (part.type === 'minute') minute = part.value;
+                    if (part.type === 'second') second = part.value;
+                }
+                return `${hour.padStart(2,'0')}:${minute.padStart(2,'0')}:${second.padStart(2,'0')}`;
+            } catch(e) {
+                // fallback
+                return "--:--:--";
+            }
+        }
+
+        function updateWorldClocks() {
+            // обновляем все города в контейнере
+            const cityDivs = document.querySelectorAll('.city-item');
+            if (cityDivs.length === cities.length) {
+                cities.forEach((city, idx) => {
+                    const timeStr = getCityTimeByTimezone(city.zoneId);
+                    const timeSpan = cityDivs[idx]?.querySelector('.city-time');
+                    if (timeSpan) timeSpan.innerText = timeStr;
+                });
+            } else {
+                // перестроим если вдруг не совпало
+                renderWorldClocks();
+            }
+        }
+
+        function renderWorldClocks() {
+            worldContainer.innerHTML = '';
+            cities.forEach(city => {
+                const cityDiv = document.createElement('div');
+                cityDiv.className = 'city-item';
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'city-name';
+                nameSpan.innerText = city.name;
+                const timeSpan = document.createElement('span');
+                timeSpan.className = 'city-time';
+                timeSpan.innerText = getCityTimeByTimezone(city.zoneId);
+                cityDiv.appendChild(nameSpan);
+                cityDiv.appendChild(timeSpan);
+                worldContainer.appendChild(cityDiv);
+            });
+        }
+
+        renderWorldClocks();
+        // обновляем мировое время каждую секунду
+        let worldInterval = setInterval(() => {
+            updateWorldClocks();
+        }, 1000);
+
+        // также при клике на "синхронизировать" обновляем мировое (и так само)
+        document.getElementById('refreshTimezoneBtn').addEventListener('click', () => {
+            updateWorldClocks();
+        });
+
+        // -------------------------------------------------------------
+        // Чистка интервалов при выгрузке (необязательно, но корректно)
+        window.addEventListener('beforeunload', () => {
+            if (stopwatchInterval) clearInterval(stopwatchInterval);
+            if (localClockInterval) clearInterval(localClockInterval);
+            if (timerInterval) clearInterval(timerInterval);
+            if (worldInterval) clearInterval(worldInterval);
+        });
+
+        // Небольшой эффект: добавим "Привет, Ярик" в консоль дружелюбно
+        console.log("🕹️ Привет, Ярик! Секундомер, часы, таймер и мировое время работают!");
+    })();
+</script>
+</body>
+</html>
